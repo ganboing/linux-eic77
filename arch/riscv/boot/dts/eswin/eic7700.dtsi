@@ -6,6 +6,7 @@
 /dts-v1/;
 
 #include <dt-bindings/riscv/physical-memory.h>
+#include "eic7700-opptable.dtsi"
 
 / {
 	#address-cells = <2>;
@@ -18,6 +19,16 @@
 		#address-cells = <1>;
 		#size-cells = <0>;
 		timebase-frequency = <1000000>;
+
+		idle-states {
+			CPU_RET: cpu-retentive {
+				compatible = "riscv,idle-state";
+				riscv,sbi-suspend-param = <0x00000000>;
+				entry-latency-us = <20>;
+				exit-latency-us = <40>;
+				min-residency-us = <80>;
+			};
+		};
 
 		cpu0: cpu@0 {
 			compatible = "sifive,p550", "riscv";
@@ -39,6 +50,12 @@
 			riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "h", "sscofpmf",
 					       "zba", "zbb", "zicsr", "zifencei";
 			tlb-split;
+
+			clocks = <&clk EIC7700_CLK_GATE_CPU_EXT_SRC_CORE_CLK_0>;
+			operating-points-v2 = <&cpu_opp_table>;
+			#cooling-cells = <2>;
+			dynamic-power-coefficient = <800>;
+			cpu-idle-states = <&CPU_RET>;
 
 			cpu0_intc: interrupt-controller {
 				compatible = "riscv,cpu-intc";
@@ -68,6 +85,12 @@
 					       "zba", "zbb", "zicsr", "zifencei";
 			tlb-split;
 
+			clocks = <&clk EIC7700_CLK_GATE_CPU_EXT_SRC_CORE_CLK_1>;
+			operating-points-v2 = <&cpu_opp_table>;
+			#cooling-cells = <2>;
+			dynamic-power-coefficient = <800>;
+			cpu-idle-states = <&CPU_RET>;
+
 			cpu1_intc: interrupt-controller {
 				compatible = "riscv,cpu-intc";
 				#interrupt-cells = <1>;
@@ -96,6 +119,12 @@
 					       "zba", "zbb", "zicsr", "zifencei";
 			tlb-split;
 
+			clocks = <&clk EIC7700_CLK_GATE_CPU_EXT_SRC_CORE_CLK_2>;
+			operating-points-v2 = <&cpu_opp_table>;
+			#cooling-cells = <2>;
+			dynamic-power-coefficient = <800>;
+			cpu-idle-states = <&CPU_RET>;
+
 			cpu2_intc: interrupt-controller {
 				compatible = "riscv,cpu-intc";
 				#interrupt-cells = <1>;
@@ -123,6 +152,12 @@
 			riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "h", "sscofpmf",
 					       "zba", "zbb", "zicsr", "zifencei";
 			tlb-split;
+
+			clocks = <&clk EIC7700_CLK_GATE_CPU_EXT_SRC_CORE_CLK_3>;
+			operating-points-v2 = <&cpu_opp_table>;
+			#cooling-cells = <2>;
+			dynamic-power-coefficient = <800>;
+			cpu-idle-states = <&CPU_RET>;
 
 			cpu3_intc: interrupt-controller {
 				compatible = "riscv,cpu-intc";
@@ -207,7 +242,7 @@
 				<0x00000000 0x0000000f 0xfffffffc 0x000000ff 0x00000078>;
 	};
 
-	soc {
+	SOC: soc {
 		compatible = "simple-bus";
 		ranges;
 		interrupt-parent = <&plic>;
@@ -223,6 +258,34 @@
 				<&cpu1_intc 3>, <&cpu1_intc 7>,
 				<&cpu2_intc 3>, <&cpu2_intc 7>,
 				<&cpu3_intc 3>, <&cpu3_intc 7>;
+		};
+
+		hsp_sp_csr: hsp-sp-top-csr@0x50440000 {
+				compatible = "syscon";
+				#size-cells = <2>;
+				reg = <0x0 0x50440000 0x0 0x2000>;
+		};
+
+		clk: clock-controller@51828000 {
+			compatible = "eswin,eic7700-clock";
+			reg = <0x0 0x51828000 0x0 0x300>;
+			clocks = <&xtal24m>;
+			#clock-cells = <1>;
+			status = "disable";
+		};
+
+		reset: reset-controller@51828300 {
+			compatible = "eswin,eic7700-reset";
+			reg = <0x0 0x51828300 0x0 0x200>;
+			#reset-cells = <1>;
+			status = "disable";
+		};
+
+		sata_phy: sata-phy@50440300 {
+			compatible = "eswin,eic7700-sata-phy";
+			reg = <0x0 0x50440300 0x0 0x40>;
+			#phy-cells = <0>;
+			status = "disabled";
 		};
 
 		ccache: cache-controller@2010000 {
@@ -345,6 +408,119 @@
 				ngpios = <16>;
 				#gpio-cells = <2>;
 			};
+		};
+
+		pinctrl: pinctrl@51600080 {
+			compatible = "eswin,eic7700-pinctrl", "syscon";
+			reg = <0x0 0x51600080 0x0 0x1fff80>;
+			vrgmii-supply = <&vcc_1v8>;
+			status = "disabled";
+		};
+
+		gmac0: ethernet@50400000 {
+			compatible = "eswin,eic7700-qos-eth", "snps,dwmac-5.20";
+			reg = <0x0 0x50400000 0x0 0x10000>;
+			clocks = <&clk 186>,
+				<&clk 171>,
+				<&clk 40>,
+				<&clk 193>;
+			clock-names = "axi", "cfg", "stmmaceth", "tx";
+			interrupt-parent = <&plic>;
+			interrupts = <61>;
+			interrupt-names = "macirq";
+			phy-mode = "rgmii-id";
+			phy-handle = <&phy0>;
+			resets = <&reset 95>;
+			reset-names = "stmmaceth";
+			rx-internal-delay-ps = <200>;
+			tx-internal-delay-ps = <900>;
+			eswin,hsp-sp-csr = <&hsp_sp_csr 0x100 0x108 0x118>;
+			dma-noncoherent;
+			snps,axi-config = <&stmmac_axi_setup>;
+			snps,aal;
+			snps,fixed-burst;
+			snps,tso;
+			stmmac_axi_setup: stmmac-axi-config {
+				snps,blen = <0 0 0 0 16 8 4>;
+				snps,rd_osr_lmt = <2>;
+				snps,wr_osr_lmt = <2>;
+			};
+			mdio {
+				compatible = "snps,dwmac-mdio";
+				status = "okay";
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				phy0: ethernet-phy@0 {
+					device_type = "ethernet-phy";
+					reg = <0>;
+					compatible = "ethernet-phy-id001c.c916", "realtek,rtl8211f";
+				};
+			};
+		};
+
+		sdhci_emmc: mmc@50450000 {
+			compatible = "eswin,eic7700-dwcmshc";
+			reg = <0x0 0x50450000 0x0 0x10000>;
+			clocks = <&clk 190>, <&clk 171>;
+			clock-names = "core", "bus";
+			assigned-clocks = <&clk 190>;
+			assigned-clock-rates = <200000000>;
+			interrupt-parent = <&plic>;
+			interrupts = <79>;
+			resets = <&reset 75>,
+				   <&reset 72>,
+				   <&reset 88>,
+				   <&reset 92>;
+			reset-names = "txrx", "phy", "prstn", "axi";
+			bus-width = <8>;
+			non-removable;
+			mmc-hs400-1_8v;
+			no-sdio;
+			no-sd;
+			max-frequency = <200000000>;
+			#size-cells = <2>;
+			eswin,hsp-sp-csr = <&hsp_sp_csr 0x508 0x50c>;
+			eswin,drive-impedance-ohms = <50>;
+			status = "disabled";
+		};
+
+		sdio0: mmc@0x50460000{
+			compatible = "eswin,eic7700-dwcmshc";
+			reg = <0x0 0x50460000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <81>;
+			clocks =<&clk 191>, <&clk 171>;
+			clock-names ="core","bus";
+			resets = <&reset 76>,
+				   <&reset 73>,
+				   <&reset 87>,
+				   <&reset 91>;
+			reset-names = "txrx","phy","prstn","axi";
+			clock-frequency = <208000000>;
+			max-frequency = <208000000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			bus-width = <4>;
+			no-sdio;
+			no-mmc;
+			eswin,hsp-sp-csr = <&hsp_sp_csr 0x608 0x60c>;
+			eswin,drive-impedance-ohms = <33>;
+			status = "disabled";
+		};
+		sata: sata@50420000 {
+			compatible = "eswin,eic7700-ahci", "snps,dwc-ahci";
+			reg = <0x0 0x50420000 0x0 0x10000>;
+			interrupt-parent = <&plic>;
+			interrupts = <58>;
+			clocks = <&clk 171>, <&clk 186>;
+			clock-names = "pclk", "aclk";
+			phys = <&sata_phy>;
+			phy-names = "sata-phy";
+			ports-implemented = <0x1>;
+			resets = <&reset 96>;
+			reset-names = "arst";
+			status = "disabled";
 		};
 	};
 };
