@@ -20,6 +20,7 @@
 	};
 
 	chosen {
+		bootargs = "root=/dev/mmcblk0p3 ro efi=debug earlycon=sbi";
 		stdout-path = "serial0:115200n8";
 	};
 
