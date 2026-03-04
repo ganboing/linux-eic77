@@ -260,12 +260,6 @@
 				<&cpu3_intc 3>, <&cpu3_intc 7>;
 		};
 
-		hsp_sp_csr: hsp-sp-top-csr@0x50440000 {
-				compatible = "syscon";
-				#size-cells = <2>;
-				reg = <0x0 0x50440000 0x0 0x2000>;
-		};
-
 		clk: clock-controller@51828000 {
 			compatible = "eswin,eic7700-clock";
 			reg = <0x0 0x51828000 0x0 0x300>;
@@ -279,6 +273,24 @@
 			reg = <0x0 0x51828300 0x0 0x200>;
 			#reset-cells = <1>;
 			status = "disable";
+		};
+
+		hsp_sp_csr: hsp-sp-top-csr@0x50440000 {
+			compatible = "simple-bus", "syscon";
+			reg = <0x0 0x50440000 0x0 0x2000>;
+			#address-cells = <2>;
+			#size-cells = <2>;
+			ranges;
+
+			hspcrg: clock-controller@50440000 {
+				compatible = "eswin,eic7700-hspcrg";
+				reg = <0x0 0x50440000 0x0 0x2000>;
+				clocks = <&xtal24m>, <&clk 186>, <&clk 171>,
+					<&clk 254>, <&clk 187>;
+				clock-names = "xtal24m", "axi", "cfg", "mmc", "sata";
+				#clock-cells = <1>;
+				#reset-cells = <1>;
+			};
 		};
 
 		sata_phy: sata-phy@50440300 {
