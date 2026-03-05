@@ -14,9 +14,7 @@ description:
 
 properties:
   compatible:
-    items:
-      - const: eswin,eic7700-hspcrg
-      - const: syscon
+    const: eswin,eic7700-hspcrg
 
   reg:
     maxItems: 1
@@ -60,7 +58,7 @@ additionalProperties: false
 examples:
   - |
     clock-controller@50440000 {
-        compatible = "eswin,eic7700-hspcrg", "syscon";
+        compatible = "eswin,eic7700-hspcrg";
         reg = <0x50440000 0x2000>;
         clocks = <&xtal24m>, <&clock 186>, <&clock 171>, <&clock 254>,
                  <&clock 187>;
